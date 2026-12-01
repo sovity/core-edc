@@ -786,7 +786,7 @@ class TransferProcessManagerImplTest {
         }
 
         @Test
-        void shouldStoreSecret_whenItIsFoundInTheDataAddress() {
+        void shouldNotStoreDestinationSecret() {
             var destinationDataAddress = DataAddress.Builder.newInstance()
                     .keyName("keyName")
                     .type("type")
@@ -803,8 +803,8 @@ class TransferProcessManagerImplTest {
             manager.start();
 
             await().untilAsserted(() -> {
-                verify(vault).storeSecret("keyName", "secret");
                 verify(transferProcessStore).save(any());
+                verify(vault, never()).storeSecret(any(), any());
             });
         }
 

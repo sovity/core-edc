@@ -39,13 +39,16 @@ import org.eclipse.edc.policy.context.request.spi.RequestTransferProcessPolicyCo
 import org.eclipse.edc.spi.iam.TokenRepresentation;
 import org.eclipse.edc.spi.monitor.Monitor;
 import org.eclipse.edc.spi.result.ServiceResult;
+import org.eclipse.edc.spi.security.Vault;
 import org.eclipse.edc.spi.telemetry.Telemetry;
+import org.eclipse.edc.spi.types.domain.DataAddress;
 import org.eclipse.edc.spi.types.domain.message.RemoteMessage;
 import org.eclipse.edc.transaction.spi.TransactionContext;
 import org.eclipse.edc.validator.spi.DataAddressValidatorRegistry;
 import org.jetbrains.annotations.NotNull;
 
 import java.time.Clock;
+import java.util.HashMap;
 import java.util.Optional;
 import java.util.function.Function;
 
@@ -55,6 +58,7 @@ import static java.util.stream.Collectors.joining;
 import static org.eclipse.edc.connector.controlplane.transfer.spi.types.TransferProcess.Type.CONSUMER;
 import static org.eclipse.edc.connector.controlplane.transfer.spi.types.TransferProcess.Type.PROVIDER;
 import static org.eclipse.edc.connector.controlplane.transfer.spi.types.TransferProcessStates.SUSPENDED;
+import static org.eclipse.edc.spi.types.domain.DataAddress.EDC_DATA_ADDRESS_SECRET;
 
 public class TransferProcessProtocolServiceImpl implements TransferProcessProtocolService {
 
@@ -68,13 +72,14 @@ public class TransferProcessProtocolServiceImpl implements TransferProcessProtoc
     private final Clock clock;
     private final Monitor monitor;
     private final Telemetry telemetry;
+    private final Vault vault;
 
     public TransferProcessProtocolServiceImpl(TransferProcessStore transferProcessStore,
                                               TransactionContext transactionContext, ContractNegotiationStore negotiationStore,
                                               ContractValidationService contractValidationService,
                                               ProtocolTokenValidator protocolTokenValidator,
                                               DataAddressValidatorRegistry dataAddressValidator, TransferProcessObservable observable,
-                                              Clock clock, Monitor monitor, Telemetry telemetry) {
+                                              Clock clock, Monitor monitor, Telemetry telemetry, Vault vault) {
         this.transferProcessStore = transferProcessStore;
         this.transactionContext = transactionContext;
         this.negotiationStore = negotiationStore;
@@ -85,6 +90,7 @@ public class TransferProcessProtocolServiceImpl implements TransferProcessProtoc
         this.clock = clock;
         this.monitor = monitor;
         this.telemetry = telemetry;
+        this.vault = vault;
     }
 
     @Override
@@ -156,12 +162,18 @@ public class TransferProcessProtocolServiceImpl implements TransferProcessProtoc
         if (existingTransferProcess != null) {
             return ServiceResult.success(existingTransferProcess);
         }
+        var id = randomUUID().toString();
+        var destination = offloadDestinationSecretToVault(id, message.getDataDestination());
+        if (destination.failed()) {
+            return ServiceResult.unexpected(destination.getFailureDetail());
+        }
+
         var process = TransferProcess.Builder.newInstance()
-                .id(randomUUID().toString())
+                .id(id)
                 .protocol(message.getProtocol())
                 .correlationId(message.getConsumerPid())
                 .counterPartyAddress(message.getCallbackAddress())
-                .dataDestination(message.getDataDestination())
+                .dataDestination(destination.getContent())
                 .assetId(assetId)
                 .contractId(message.getContractId())
                 .transferType(message.getTransferType())
@@ -176,6 +188,31 @@ public class TransferProcessProtocolServiceImpl implements TransferProcessProtoc
         observable.invokeForEach(l -> l.initiated(process));
 
         return ServiceResult.success(process);
+    }
+
+    private ServiceResult<DataAddress> offloadDestinationSecretToVault(String transferProcessId, DataAddress destination) {
+        if (destination == null) {
+            return ServiceResult.success(null);
+        }
+
+        var secret = destination.getStringProperty(EDC_DATA_ADDRESS_SECRET);
+        if (secret == null) {
+            return ServiceResult.success(destination);
+        }
+
+        var keyName = "transfer-process-" + transferProcessId + "-destination-secret";
+        var stored = vault.storeSecret(keyName, secret);
+        if (stored.failed()) {
+            return ServiceResult.unexpected("Cannot store destination secret: " + stored.getFailureDetail());
+        }
+
+        var properties = new HashMap<>(destination.getProperties());
+        properties.remove(EDC_DATA_ADDRESS_SECRET);
+
+        return ServiceResult.success(DataAddress.Builder.newInstance()
+                .properties(properties)
+                .keyName(keyName)
+                .build());
     }
 
     @NotNull
