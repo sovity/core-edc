@@ -240,14 +240,6 @@ public class TransferProcessManagerImpl extends AbstractStateEntityManager<Trans
             // default the content address to the asset address; this may be overridden during provisioning
             process.setContentDataAddress(dataAddress);
 
-            var dataDestination = process.getDataDestination();
-            if (dataDestination != null) {
-                var secret = dataDestination.getStringProperty(EDC_DATA_ADDRESS_SECRET);
-                if (secret != null) {
-                    vault.storeSecret(dataDestination.getKeyName(), secret);
-                }
-            }
-
             var manifest = manifestGenerator.generateProviderResourceManifest(process, dataAddress, policy);
             if (!manifest.empty()) {
                 monitor.warning("control-plane provisioning has been deprecated, please convert your provision extensions to the data-plane model and deploy them there.");

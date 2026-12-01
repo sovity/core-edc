@@ -40,6 +40,7 @@ import org.eclipse.edc.spi.result.Result;
 import org.eclipse.edc.spi.result.ServiceFailure;
 import org.eclipse.edc.spi.result.ServiceResult;
 import org.eclipse.edc.spi.result.StoreResult;
+import org.eclipse.edc.spi.security.Vault;
 import org.eclipse.edc.spi.types.domain.DataAddress;
 import org.eclipse.edc.spi.types.domain.message.ProcessRemoteMessage;
 import org.eclipse.edc.spi.types.domain.message.RemoteMessage;
@@ -79,6 +80,8 @@ import static org.eclipse.edc.junit.assertions.AbstractResultAssert.assertThat;
 import static org.eclipse.edc.spi.result.ServiceFailure.Reason.BAD_REQUEST;
 import static org.eclipse.edc.spi.result.ServiceFailure.Reason.CONFLICT;
 import static org.eclipse.edc.spi.result.ServiceFailure.Reason.NOT_FOUND;
+import static org.eclipse.edc.spi.result.ServiceFailure.Reason.UNEXPECTED;
+import static org.eclipse.edc.spi.types.domain.DataAddress.EDC_DATA_ADDRESS_SECRET;
 import static org.eclipse.edc.validator.spi.Violation.violation;
 import static org.junit.jupiter.params.provider.Arguments.arguments;
 import static org.mockito.ArgumentMatchers.any;
@@ -103,6 +106,7 @@ class TransferProcessProtocolServiceImplTest {
     private final DataAddressValidatorRegistry dataAddressValidator = mock();
     private final TransferProcessListener listener = mock();
     private final ProtocolTokenValidator protocolTokenValidator = mock();
+    private final Vault vault = mock();
 
     private TransferProcessProtocolService service;
 
@@ -111,7 +115,7 @@ class TransferProcessProtocolServiceImplTest {
         var observable = new TransferProcessObservableImpl();
         observable.registerListener(listener);
         service = new TransferProcessProtocolServiceImpl(store, transactionContext, negotiationStore, validationService,
-                protocolTokenValidator, dataAddressValidator, observable, mock(), mock(), mock());
+                protocolTokenValidator, dataAddressValidator, observable, mock(), mock(), mock(), vault);
 
     }
 
@@ -144,6 +148,65 @@ class TransferProcessProtocolServiceImplTest {
         verify(store).save(argThat(t -> t.getState() == INITIAL.code()));
         verify(listener).initiated(any());
         verify(transactionContext, atLeastOnce()).execute(any(TransactionContext.ResultTransactionBlock.class));
+    }
+
+    @Test
+    void notifyRequested_shouldStoreDestinationSecretUnderOwnKey() {
+        var destination = DataAddress.Builder.newInstance()
+                .type("any")
+                .keyName("sts-client-secret")
+                .property(EDC_DATA_ADDRESS_SECRET, "secret-value")
+                .build();
+        var message = validTransferRequest(destination);
+        var tokenRepresentation = tokenRepresentation();
+        mockValidRequest(message, tokenRepresentation);
+        when(vault.storeSecret(any(), any())).thenReturn(Result.success());
+
+        var result = service.notifyRequested(message, tokenRepresentation);
+
+        assertThat(result).isSucceeded().satisfies(tp -> {
+            var expectedKeyName = "transfer-process-" + tp.getId() + "-destination-secret";
+            verify(vault).storeSecret(expectedKeyName, "secret-value");
+            verify(vault, never()).storeSecret(eq("sts-client-secret"), any());
+            assertThat(tp.getDataDestination().getKeyName()).isEqualTo(expectedKeyName);
+            assertThat(tp.getDataDestination().getProperties()).doesNotContainKey(EDC_DATA_ADDRESS_SECRET);
+        });
+    }
+
+    @Test
+    void notifyRequested_shouldFail_whenDestinationSecretCannotBeStored() {
+        var destination = DataAddress.Builder.newInstance()
+                .type("any")
+                .property(EDC_DATA_ADDRESS_SECRET, "secret-value")
+                .build();
+        var message = validTransferRequest(destination);
+        var tokenRepresentation = tokenRepresentation();
+        mockValidRequest(message, tokenRepresentation);
+        when(vault.storeSecret(any(), any())).thenReturn(Result.failure("vault error"));
+
+        var result = service.notifyRequested(message, tokenRepresentation);
+
+        assertThat(result).isFailed().extracting(ServiceFailure::getReason).isEqualTo(UNEXPECTED);
+        verify(store, never()).save(any());
+        verifyNoInteractions(listener);
+    }
+
+    private TransferRequestMessage validTransferRequest(DataAddress destination) {
+        return TransferRequestMessage.Builder.newInstance()
+                .consumerPid("consumerPid")
+                .processId("consumerPid")
+                .contractId("agreementId")
+                .protocol("protocol")
+                .callbackAddress("http://any")
+                .dataDestination(destination)
+                .build();
+    }
+
+    private void mockValidRequest(TransferRequestMessage message, TokenRepresentation tokenRepresentation) {
+        when(protocolTokenValidator.verify(eq(tokenRepresentation), any(), any(), eq(message))).thenReturn(ServiceResult.success(participantAgent()));
+        when(negotiationStore.findContractAgreement(any())).thenReturn(contractAgreement());
+        when(validationService.validateAgreement(any(ParticipantAgent.class), any())).thenReturn(Result.success(null));
+        when(dataAddressValidator.validateDestination(any())).thenReturn(ValidationResult.success());
     }
 
     @Test
