@@ -38,7 +38,10 @@ import org.eclipse.edc.spi.command.CommandHandlerRegistry;
 import org.eclipse.edc.spi.command.EntityCommand;
 import org.eclipse.edc.spi.query.QuerySpec;
 import org.eclipse.edc.spi.result.AbstractResult;
+import org.eclipse.edc.spi.result.Result;
 import org.eclipse.edc.spi.result.ServiceResult;
+import org.eclipse.edc.spi.security.UserSecrets;
+import org.eclipse.edc.spi.types.domain.DataAddress;
 import org.eclipse.edc.spi.types.domain.transfer.FlowType;
 import org.eclipse.edc.transaction.spi.TransactionContext;
 import org.eclipse.edc.validator.spi.DataAddressValidatorRegistry;
@@ -128,6 +131,11 @@ public class TransferProcessServiceImpl implements TransferProcessService {
             return ServiceResult.badRequest("Property transferType not valid: " + transferTypeParse.getFailureDetail());
         }
 
+        var userSecrets = validateUserSecretReferences(request);
+        if (userSecrets.failed()) {
+            return ServiceResult.badRequest(userSecrets.getFailureMessages());
+        }
+
         var agreement = contractNegotiationStore.findContractAgreement(request.getContractId());
         if (agreement == null) {
             return ServiceResult.badRequest("Contract agreement with id %s not found".formatted(request.getContractId()));
@@ -154,6 +162,15 @@ public class TransferProcessServiceImpl implements TransferProcessService {
                     .map(ServiceResult::success)
                     .orElse(ServiceResult.conflict("Request couldn't be initialised."));
         });
+    }
+
+    private Result<Void> validateUserSecretReferences(TransferRequest request) {
+        var keyName = Optional.ofNullable(request.getDataDestination()).map(DataAddress::getKeyName).orElse(null);
+        Result<Void> result = UserSecrets.validateReference("dataDestination.keyName", keyName);
+        for (var callbackAddress : Optional.ofNullable(request.getCallbackAddresses()).orElse(List.of())) {
+            result = result.merge(UserSecrets.validateReference("callbackAddresses.authCodeId", callbackAddress.getAuthCodeId()));
+        }
+        return result;
     }
 
     @Override

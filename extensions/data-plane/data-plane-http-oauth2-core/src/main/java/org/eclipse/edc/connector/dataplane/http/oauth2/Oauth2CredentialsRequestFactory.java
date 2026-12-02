@@ -21,6 +21,7 @@ import org.eclipse.edc.iam.oauth2.spi.client.SharedSecretOauth2CredentialsReques
 import org.eclipse.edc.jwt.signer.spi.JwsSignerProvider;
 import org.eclipse.edc.spi.iam.TokenRepresentation;
 import org.eclipse.edc.spi.result.Result;
+import org.eclipse.edc.spi.security.UserSecrets;
 import org.eclipse.edc.spi.security.Vault;
 import org.eclipse.edc.spi.types.domain.DataAddress;
 import org.eclipse.edc.token.JwtGenerationService;
@@ -64,6 +65,11 @@ public class Oauth2CredentialsRequestFactory {
      */
     public Result<Oauth2CredentialsRequest> create(DataAddress dataAddress) {
         var keySecret = dataAddress.getStringProperty(PRIVATE_KEY_NAME);
+        var userSecrets = UserSecrets.validateReference(PRIVATE_KEY_NAME, keySecret)
+                .merge(UserSecrets.validateReference(CLIENT_SECRET_KEY, dataAddress.getStringProperty(CLIENT_SECRET_KEY)));
+        if (userSecrets.failed()) {
+            return Result.failure(userSecrets.getFailureMessages());
+        }
         return keySecret != null
                 ? createPrivateKeyBasedRequest(keySecret, dataAddress)
                 : createSharedSecretRequest(dataAddress);

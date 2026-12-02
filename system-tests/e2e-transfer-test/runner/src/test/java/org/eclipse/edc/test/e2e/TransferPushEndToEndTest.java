@@ -104,13 +104,13 @@ class TransferPushEndToEndTest {
 
             oauth2server.stubFor(post(anyUrl()).willReturn(okJson("{\"access_token\": \"token\"}")));
             providerDataSource.stubFor(get(anyUrl()).willReturn(ok("data")));
-            getDataplaneVault().storeSecret("provision-oauth-secret", "supersecret");
+            getDataplaneVault().storeSecret("user-provision-oauth-secret", "supersecret");
             var assetId = UuidGenerator.INSTANCE.generate().toString();
             var sourceDataAddressProperties = Map.<String, Object>of(
                     "type", "HttpData",
                     "baseUrl", "http://localhost:" + providerDataSource.getPort() + "/source",
                     "oauth2:clientId", "clientId",
-                    "oauth2:clientSecretKey", "provision-oauth-secret",
+                    "oauth2:clientSecretKey", "user-provision-oauth-secret",
                     "oauth2:tokenUrl", "http://localhost:" + oauth2server.getPort() + "/token"
             );
 

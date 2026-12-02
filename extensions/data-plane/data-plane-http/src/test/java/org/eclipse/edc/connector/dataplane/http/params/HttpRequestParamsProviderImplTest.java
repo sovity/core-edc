@@ -34,6 +34,7 @@ import static org.assertj.core.api.Assertions.assertThatExceptionOfType;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
 class HttpRequestParamsProviderImplTest {
@@ -73,7 +74,7 @@ class HttpRequestParamsProviderImplTest {
 
     @Test
     void verifySecretIsRetrievedFromVault() {
-        var secretName = "test-secret-name";
+        var secretName = "user-test-secret-name";
         var secret = "test-secret";
         var dataAddress = HttpDataAddress.Builder.newInstance()
                 .authKey("test-auth-key")
@@ -91,7 +92,7 @@ class HttpRequestParamsProviderImplTest {
 
     @Test
     void verifySecretIsRetrievedFromVaultAsJson() {
-        var secretName = "test-secret-name";
+        var secretName = "user-test-secret-name";
         var secret = "test-secret";
         var dataAddress = HttpDataAddress.Builder.newInstance()
                 .authKey("test-auth-key")
@@ -104,6 +105,20 @@ class HttpRequestParamsProviderImplTest {
         var params = provider.provideSourceParams(request);
 
         assertThat(params.getHeaders()).containsEntry("test-auth-key", "test-secret");
+    }
+
+    @Test
+    void throwsExceptionIfSecretNameIsNoUserSecret() {
+        var dataAddress = HttpDataAddress.Builder.newInstance()
+                .authKey("test-auth-key")
+                .secretName("sts-client-secret")
+                .baseUrl("http://test.base.url")
+                .build();
+        var request = createRequest(dataAddress);
+
+        assertThatExceptionOfType(EdcException.class).isThrownBy(() -> provider.provideSourceParams(request))
+                .withMessageContaining("must reference a vault secret whose name starts with 'user-'");
+        verifyNoInteractions(vault);
     }
 
     @Test
@@ -120,7 +135,7 @@ class HttpRequestParamsProviderImplTest {
 
     @Test
     void throwsExceptionIfNoSecretIsFoundInVault() {
-        var secretName = "test-secret-name";
+        var secretName = "user-test-secret-name";
         var dataAddress = HttpDataAddress.Builder.newInstance()
                 .authKey("test-auth-key")
                 .baseUrl("http://test.base.url")
@@ -135,7 +150,7 @@ class HttpRequestParamsProviderImplTest {
 
     @Test
     void throwsExceptionIfNoSecretIsFoundInVaultAsJson() {
-        var secretName = "test-secret-name";
+        var secretName = "user-test-secret-name";
         var dataAddress = HttpDataAddress.Builder.newInstance()
                 .authKey("test-auth-key")
                 .baseUrl("http://test.base.url")

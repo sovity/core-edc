@@ -100,7 +100,7 @@ public class GenericHttpRemoteDispatcherWrapperTest {
     @Test
     public void send_shouldCallTheHttpCallback_WithAuthHeader() throws IOException {
         var authKey = "authHeader";
-        var authCodeId = "authCodeId";
+        var authCodeId = "user-authCodeId";
         var authCodeIdValue = "authCodeIdValue";
 
         when(vault.resolveSecret(authCodeId)).thenReturn(authCodeIdValue);

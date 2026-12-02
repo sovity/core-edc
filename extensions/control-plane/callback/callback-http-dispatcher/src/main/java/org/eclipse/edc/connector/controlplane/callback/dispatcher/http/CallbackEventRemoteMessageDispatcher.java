@@ -22,6 +22,7 @@ import okhttp3.RequestBody;
 import okhttp3.Response;
 import org.eclipse.edc.connector.controlplane.services.spi.callback.CallbackEventRemoteMessage;
 import org.eclipse.edc.spi.EdcException;
+import org.eclipse.edc.spi.security.UserSecrets;
 import org.eclipse.edc.spi.security.Vault;
 
 import java.util.Optional;
@@ -83,6 +84,10 @@ public class CallbackEventRemoteMessageDispatcher implements GenericHttpDispatch
     private String extractAuthCode(String eventName, String authCodeId) {
         if (authCodeId == null) {
             throw new EdcException(format("Error dispatching event %s: Auth Code Id cannot be null when the Auth Key was provided", eventName));
+        }
+        var userSecret = UserSecrets.validateReference("authCodeId", authCodeId);
+        if (userSecret.failed()) {
+            throw new EdcException(format("Error dispatching event %s: %s", eventName, userSecret.getFailureDetail()));
         }
         return Optional.ofNullable(vault.resolveSecret(authCodeId))
                 .orElseThrow(() -> new EdcException(format("Error dispatching event %s: no secret found in vault with name %s", eventName, authCodeId)));

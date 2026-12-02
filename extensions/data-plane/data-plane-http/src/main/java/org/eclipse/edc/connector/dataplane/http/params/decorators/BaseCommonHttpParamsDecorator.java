@@ -18,6 +18,7 @@ import org.eclipse.edc.connector.dataplane.http.spi.HttpDataAddress;
 import org.eclipse.edc.connector.dataplane.http.spi.HttpParamsDecorator;
 import org.eclipse.edc.connector.dataplane.http.spi.HttpRequestParams;
 import org.eclipse.edc.spi.EdcException;
+import org.eclipse.edc.spi.security.UserSecrets;
 import org.eclipse.edc.spi.security.Vault;
 import org.eclipse.edc.spi.types.TypeManager;
 import org.eclipse.edc.spi.types.domain.transfer.DataFlowStartMessage;
@@ -72,6 +73,10 @@ public class BaseCommonHttpParamsDecorator implements HttpParamsDecorator {
         var secretName = address.getSecretName();
         if (secretName == null) {
             throw new EdcException(format("DataFlowRequest %s: 'secretName' property is missing in HttpDataAddress", requestId));
+        }
+        var userSecret = UserSecrets.validateReference("secretName", secretName);
+        if (userSecret.failed()) {
+            throw new EdcException(format("DataFlowRequest %s: %s", requestId, userSecret.getFailureDetail()));
         }
 
         var value = vault.resolveSecret(secretName);

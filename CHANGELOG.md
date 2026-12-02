@@ -6,11 +6,18 @@
 
 #### Changes
 
+- Security: vault secrets referenced through the Management API must be named `user-*`: callback `authCodeId`, `HttpData` source `secretName`, OAuth2 `clientSecretKey` and `privateKeyName`, and the consumer transfer destination `keyName`. Their values are sent to addresses the Management API user chooses ([sovity/edc-ee#2214](https://github.com/sovity/edc-ee/issues/2214))
+
 #### Details
 
 #### Compatibility
 
-Should be compatible without any modification with a `0.14.0` version.
+Should be compatible without any modification with a `0.14.0` version, except:
+
+- Callbacks, assets and transfer requests that reference a vault secret not named `user-*` stop working. Store the secret under a `user-*` name via `/v3/secrets` and reference that name.
+  - `POST /v3/transferprocesses` rejects a `dataDestination.keyName` or a callback `authCodeId` without the prefix with `400`.
+  - Callbacks without the prefix, including callbacks of existing processes and static callbacks configured via `edc.callback.<id>.auth-code-id`, fail to dispatch.
+  - `HttpData` sources with such a `secretName`, `oauth2:clientSecretKey` or `oauth2:privateKeyName` fail the transfer.
 
 #### Resolution plan
 
