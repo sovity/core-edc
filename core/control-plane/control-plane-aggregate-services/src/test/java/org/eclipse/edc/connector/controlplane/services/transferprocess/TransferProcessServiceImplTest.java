@@ -37,6 +37,7 @@ import org.eclipse.edc.spi.response.StatusResult;
 import org.eclipse.edc.spi.result.Result;
 import org.eclipse.edc.spi.result.ServiceFailure;
 import org.eclipse.edc.spi.types.domain.DataAddress;
+import org.eclipse.edc.spi.types.domain.callback.CallbackAddress;
 import org.eclipse.edc.spi.types.domain.transfer.FlowType;
 import org.eclipse.edc.spi.types.domain.transfer.TransferType;
 import org.eclipse.edc.spi.uuid.UuidGenerator;
@@ -50,6 +51,8 @@ import org.junit.jupiter.api.extension.ExtensionContext;
 import org.junit.jupiter.params.provider.Arguments;
 import org.junit.jupiter.params.provider.ArgumentsProvider;
 
+import java.util.List;
+import java.util.Set;
 import java.util.concurrent.ThreadLocalRandom;
 import java.util.stream.Stream;
 
@@ -197,6 +200,43 @@ class TransferProcessServiceImplTest {
         }
 
         @Test
+        void shouldInitiateTransfer_whenSecretReferencesAreUserSecrets() {
+            var transferRequest = TransferRequest.Builder.newInstance()
+                    .transferType("any")
+                    .dataDestination(DataAddress.Builder.newInstance().type("type").keyName("user-destination-secret").build())
+                    .callbackAddresses(List.of(callbackAddress("user-callback-secret")))
+                    .build();
+            var transferProcess = transferProcess();
+            when(contractNegotiationStore.findContractAgreement(transferRequest.getContractId()))
+                    .thenReturn(createContractAgreement(transferRequest.getContractId(), "assetId"));
+            when(transferTypeParser.parse(any())).thenReturn(Result.success(new TransferType("DestinationType", FlowType.PUSH)));
+            when(dataAddressValidator.validateDestination(any())).thenReturn(ValidationResult.success());
+            when(manager.initiateConsumerRequest(transferRequest)).thenReturn(StatusResult.success(transferProcess));
+
+            var result = service.initiateTransfer(transferRequest);
+
+            assertThat(result).isSucceeded().isEqualTo(transferProcess);
+        }
+
+        @Test
+        void shouldFail_whenSecretReferencesAreNoUserSecrets() {
+            var transferRequest = TransferRequest.Builder.newInstance()
+                    .transferType("any")
+                    .dataDestination(DataAddress.Builder.newInstance().type("type").keyName("sts-client-secret").build())
+                    .callbackAddresses(List.of(callbackAddress("transfer-proxy-private")))
+                    .build();
+            when(transferTypeParser.parse(any())).thenReturn(Result.success(new TransferType("DestinationType", FlowType.PULL)));
+
+            var result = service.initiateTransfer(transferRequest);
+
+            assertThat(result).isFailed().extracting(ServiceFailure::getReason).isEqualTo(BAD_REQUEST);
+            assertThat(result.getFailureMessages()).containsExactly(
+                    "'dataDestination.keyName' must reference a vault secret whose name starts with 'user-', but was 'sts-client-secret'",
+                    "'callbackAddresses.authCodeId' must reference a vault secret whose name starts with 'user-', but was 'transfer-proxy-private'");
+            verifyNoInteractions(manager, contractNegotiationStore);
+        }
+
+        @Test
         void shouldFail_whenDataDestinationNotPassedAndFlowTypeIsPush() {
             var transferRequest = TransferRequest.Builder.newInstance()
                     .transferType("any")
@@ -338,6 +378,15 @@ class TransferProcessServiceImplTest {
                 .state(state.code())
                 .id(id)
                 .dataDestination(DataAddress.Builder.newInstance().type("any").build())
+                .build();
+    }
+
+    private CallbackAddress callbackAddress(String authCodeId) {
+        return CallbackAddress.Builder.newInstance()
+                .uri("http://callback.example")
+                .events(Set.of("transfer"))
+                .authKey("X-Auth")
+                .authCodeId(authCodeId)
                 .build();
     }
 

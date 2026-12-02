@@ -61,9 +61,9 @@ class Oauth2CredentialsRequestFactoryTest {
 
     @Test
     void shouldCreateSharedSecretRequestWithKey_whenPrivateKeyNameIsAbsent() {
-        when(vault.resolveSecret("clientSecretKey")).thenReturn("clientSecret");
+        when(vault.resolveSecret("user-client-secret")).thenReturn("clientSecret");
         var address = defaultAddress()
-                .property(CLIENT_SECRET_KEY, "clientSecretKey")
+                .property(CLIENT_SECRET_KEY, "user-client-secret")
                 .property(SCOPE, "scope")
                 .build();
 
@@ -83,9 +83,9 @@ class Oauth2CredentialsRequestFactoryTest {
 
     @Test
     void shouldFail_whenClientSecretCannotBeObtained() {
-        when(vault.resolveSecret("clientSecretKey")).thenReturn(null);
+        when(vault.resolveSecret("user-client-secret")).thenReturn(null);
         var address = defaultAddress()
-                .property(CLIENT_SECRET_KEY, "clientSecretKey")
+                .property(CLIENT_SECRET_KEY, "user-client-secret")
                 .property(SCOPE, "scope")
                 .build();
 
@@ -97,10 +97,10 @@ class Oauth2CredentialsRequestFactoryTest {
     @Test
     void shouldCreatePrivateKeyRequest_whenPrivateKeyNameIsPresent() throws JOSEException {
         var keyPair = generateKeyPair();
-        when(privateKeyResolver.createJwsSigner("pk-test")).thenReturn(Result.success(new RSASSASigner(keyPair.toPrivateKey())));
+        when(privateKeyResolver.createJwsSigner("user-pk-test")).thenReturn(Result.success(new RSASSASigner(keyPair.toPrivateKey())));
 
         var address = defaultAddress()
-                .property(PRIVATE_KEY_NAME, "pk-test")
+                .property(PRIVATE_KEY_NAME, "user-pk-test")
                 .property(VALIDITY, "600")
                 .build();
 
@@ -131,10 +131,10 @@ class Oauth2CredentialsRequestFactoryTest {
 
     @Test
     void shouldFailIfPrivateKeySecretNotFound() {
-        when(privateKeyResolver.createJwsSigner("pk-test")).thenReturn(Result.failure("foo bar"));
+        when(privateKeyResolver.createJwsSigner("user-pk-test")).thenReturn(Result.failure("foo bar"));
 
         var address = defaultAddress()
-                .property(PRIVATE_KEY_NAME, "pk-test")
+                .property(PRIVATE_KEY_NAME, "user-pk-test")
                 .property(VALIDITY, "600")
                 .build();
 
@@ -142,6 +142,30 @@ class Oauth2CredentialsRequestFactoryTest {
 
         assertThat(result).isFailed()
                 .detail().contains("foo bar");
+    }
+
+    @Test
+    void shouldFail_whenClientSecretKeyIsNoUserSecret() {
+        var address = defaultAddress()
+                .property(CLIENT_SECRET_KEY, "sts-client-secret")
+                .build();
+
+        var result = factory.create(address);
+
+        assertThat(result).isFailed().detail().contains("must reference a vault secret whose name starts with 'user-'");
+        verifyNoInteractions(vault, privateKeyResolver);
+    }
+
+    @Test
+    void shouldFail_whenPrivateKeyNameIsNoUserSecret() {
+        var address = defaultAddress()
+                .property(PRIVATE_KEY_NAME, "transfer-proxy-private")
+                .build();
+
+        var result = factory.create(address);
+
+        assertThat(result).isFailed().detail().contains("must reference a vault secret whose name starts with 'user-'");
+        verifyNoInteractions(vault, privateKeyResolver);
     }
 
     private HttpDataAddress.Builder defaultAddress() {
