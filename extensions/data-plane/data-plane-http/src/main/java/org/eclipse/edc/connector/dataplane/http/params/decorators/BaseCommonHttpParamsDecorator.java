@@ -64,6 +64,8 @@ public class BaseCommonHttpParamsDecorator implements HttpParamsDecorator {
      * If not then use the secret to resolve it from the vault.
      * In the vault the token could be stored directly as a string or in an object within the "token" field (look at the
      * "oauth2-provision" extension for details.)
+     * <p>
+     * Sinks have no vault, because their address comes from the counterparty. So they must set {@code authCode} directly.
      *
      * @param requestId request identifier
      * @param address   address of the data source
@@ -76,7 +78,8 @@ public class BaseCommonHttpParamsDecorator implements HttpParamsDecorator {
         }
 
         if (vault == null) {
-            throw new EdcException(format("DataFlowRequest %s: 'authCode' property is missing in HttpDataAddress, resolving 'secretName' from the vault is not supported for this address", requestId));
+            throw new EdcException(format("DataFlowRequest %s: 'authCode' property is missing in the destination HttpDataAddress. " +
+                    "Destination addresses must set 'authCode' directly, 'secretName' is not resolved from the vault for destinations", requestId));
         }
 
         var secretName = address.getSecretName();

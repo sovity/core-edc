@@ -116,7 +116,7 @@ class HttpRequestParamsProviderImplTest {
         var request = createSinkRequest(dataAddress);
 
         assertThatExceptionOfType(EdcException.class).isThrownBy(() -> provider.provideSinkParams(request))
-                .withMessageContaining("'authCode' property is missing");
+                .withMessageContaining("'authCode' property is missing in the destination");
         verifyNoInteractions(vault);
     }
 
