@@ -8,6 +8,7 @@
 
 - Security: a destination secret received with a transfer request is stored under a key chosen by the provider instead of the `keyName` sent by the consumer, backported from Eclipse EDC ([sovity/edc-ee#2214](https://github.com/sovity/edc-ee/issues/2214))
 - Security: the provider drops a destination `keyName` sent without a secret, so data plane sinks no longer look up a vault entry named by the consumer ([sovity/edc-ee#2214](https://github.com/sovity/edc-ee/issues/2214))
+- Security: HTTP sinks no longer resolve `secretName` from the vault, a transfer destination with `authKey` has to carry a literal `authCode` ([sovity/edc-ee#2214](https://github.com/sovity/edc-ee/issues/2214))
 
 #### Details
 
@@ -16,6 +17,7 @@
 Should be compatible without any modification with a `0.14.0` version, except:
 
 - A destination `keyName` sent without a secret is dropped by the provider. Sinks that resolve `keyName`, such as Azure Storage or AWS S3, then fail instead of using a provider vault entry.
+- An `HttpData` destination with `authKey` must carry its `authCode` directly, `secretName` is rejected on destinations.
 - On the provider, a destination secret is stored under `transfer-process-<id>-destination-secret` instead of the `keyName` sent by the consumer. Provider transfers still in `INITIAL` while the connector is upgraded lose their destination secret.
 
 #### Resolution plan
