@@ -202,19 +202,24 @@ public class TransferProcessProtocolServiceImpl implements TransferProcessProtoc
 
         var properties = new HashMap<>(destination.getProperties());
         properties.remove(EDC_DATA_ADDRESS_KEY_NAME);
-        var secret = properties.remove(EDC_DATA_ADDRESS_SECRET);
 
-        var builder = DataAddress.Builder.newInstance().properties(properties);
-        if (secret != null) {
-            var keyName = "transfer-process-" + transferProcessId + "-destination-secret";
-            var stored = vault.storeSecret(keyName, secret.toString());
-            if (stored.failed()) {
-                return ServiceResult.unexpected("Cannot store destination secret: " + stored.getFailureDetail());
-            }
-            builder.keyName(keyName);
+        var secret = destination.getStringProperty(EDC_DATA_ADDRESS_SECRET);
+        if (secret == null) {
+            return ServiceResult.success(DataAddress.Builder.newInstance().properties(properties).build());
         }
 
-        return ServiceResult.success(builder.build());
+        var keyName = "transfer-process-" + transferProcessId + "-destination-secret";
+        var stored = vault.storeSecret(keyName, secret);
+        if (stored.failed()) {
+            return ServiceResult.unexpected("Cannot store destination secret: " + stored.getFailureDetail());
+        }
+
+        properties.remove(EDC_DATA_ADDRESS_SECRET);
+
+        return ServiceResult.success(DataAddress.Builder.newInstance()
+                .properties(properties)
+                .keyName(keyName)
+                .build());
     }
 
     @NotNull
