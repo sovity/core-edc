@@ -174,6 +174,25 @@ class TransferProcessProtocolServiceImplTest {
     }
 
     @Test
+    void notifyRequested_shouldDropForeignKeyNameWithoutSecret() {
+        var destination = DataAddress.Builder.newInstance()
+                .type("any")
+                .keyName("sts-client-secret")
+                .build();
+        var message = validTransferRequest(destination);
+        var tokenRepresentation = tokenRepresentation();
+        mockValidRequest(message, tokenRepresentation);
+
+        var result = service.notifyRequested(message, tokenRepresentation);
+
+        assertThat(result).isSucceeded().satisfies(tp -> {
+            assertThat(tp.getDataDestination().getKeyName()).isNull();
+            assertThat(tp.getDataDestination().getType()).isEqualTo("any");
+        });
+        verifyNoInteractions(vault);
+    }
+
+    @Test
     void notifyRequested_shouldFail_whenDestinationSecretCannotBeStored() {
         var destination = DataAddress.Builder.newInstance()
                 .type("any")
