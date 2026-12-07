@@ -6,11 +6,15 @@
 
 #### Changes
 
+- Security: a destination secret received with a transfer request is stored under a key chosen by the provider instead of the `keyName` sent by the consumer, backported from Eclipse EDC ([sovity/edc-ee#2214](https://github.com/sovity/edc-ee/issues/2214))
+
 #### Details
 
 #### Compatibility
 
-Should be compatible without any modification with a `0.14.0` version.
+Should be compatible without any modification with a `0.14.0` version, except:
+
+- On the provider, a destination secret is stored under `transfer-process-<id>-destination-secret` instead of the `keyName` sent by the consumer. Provider transfers still in `INITIAL` while the connector is upgraded lose their destination secret.
 
 #### Resolution plan
 
