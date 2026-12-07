@@ -58,6 +58,7 @@ import static java.util.stream.Collectors.joining;
 import static org.eclipse.edc.connector.controlplane.transfer.spi.types.TransferProcess.Type.CONSUMER;
 import static org.eclipse.edc.connector.controlplane.transfer.spi.types.TransferProcess.Type.PROVIDER;
 import static org.eclipse.edc.connector.controlplane.transfer.spi.types.TransferProcessStates.SUSPENDED;
+import static org.eclipse.edc.spi.types.domain.DataAddress.EDC_DATA_ADDRESS_KEY_NAME;
 import static org.eclipse.edc.spi.types.domain.DataAddress.EDC_DATA_ADDRESS_SECRET;
 
 public class TransferProcessProtocolServiceImpl implements TransferProcessProtocolService {
@@ -190,14 +191,21 @@ public class TransferProcessProtocolServiceImpl implements TransferProcessProtoc
         return ServiceResult.success(process);
     }
 
+    /**
+     * The destination comes from the counterparty, so its {@code keyName} must not address an entry of our vault.
+     * A transmitted secret is stored under a key chosen by this connector and the address references that key.
+     */
     private ServiceResult<DataAddress> offloadDestinationSecretToVault(String transferProcessId, DataAddress destination) {
         if (destination == null) {
             return ServiceResult.success(null);
         }
 
+        var properties = new HashMap<>(destination.getProperties());
+        properties.remove(EDC_DATA_ADDRESS_KEY_NAME);
+
         var secret = destination.getStringProperty(EDC_DATA_ADDRESS_SECRET);
         if (secret == null) {
-            return ServiceResult.success(destination);
+            return ServiceResult.success(DataAddress.Builder.newInstance().properties(properties).build());
         }
 
         var keyName = "transfer-process-" + transferProcessId + "-destination-secret";
@@ -206,7 +214,6 @@ public class TransferProcessProtocolServiceImpl implements TransferProcessProtoc
             return ServiceResult.unexpected("Cannot store destination secret: " + stored.getFailureDetail());
         }
 
-        var properties = new HashMap<>(destination.getProperties());
         properties.remove(EDC_DATA_ADDRESS_SECRET);
 
         return ServiceResult.success(DataAddress.Builder.newInstance()
