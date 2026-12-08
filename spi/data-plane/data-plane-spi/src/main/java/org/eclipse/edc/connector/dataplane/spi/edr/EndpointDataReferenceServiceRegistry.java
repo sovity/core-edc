@@ -42,13 +42,12 @@ public interface EndpointDataReferenceServiceRegistry {
     void registerResponseChannel(String addressType, EndpointDataReferenceService edrService);
 
     /**
-     * Create an EDR.
+     * Create an EDR with the service registered for the destination type of the transfer.
      *
      * @param dataFlow the data flow.
-     * @param address the address.
      * @return the EDR if successful, failure otherwise.
      */
-    ServiceResult<DataAddress> create(DataFlow dataFlow, DataAddress address);
+    ServiceResult<DataAddress> create(DataFlow dataFlow);
 
 
     /**

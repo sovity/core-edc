@@ -6,6 +6,8 @@
 
 #### Changes
 
+- Fix `HttpData-PULL` transfers of assets with a non-HTTP source, e.g. Amazon S3 or Azure Blob Storage: the data plane should look up the EDR service by the destination type of the transfer instead of the source type ([#133](https://github.com/sovity/core-edc/issues/133))
+
 #### Compatibility
 
 Should be compatible without any modification with a `0.17.0` version.

@@ -39,15 +39,17 @@ class EndpointDataReferenceServiceRegistryImplTest {
     @Nested
     class Create {
         @Test
-        void shouldCreateEdrUsingRegisteredService() {
-            var dataFlow = DataFlow.Builder.newInstance().build();
-            var dataAddress = DataAddress.Builder.newInstance().type("type").build();
+        void shouldCreateEdrUsingServiceRegisteredForDestinationType() {
+            var dataFlow = DataFlow.Builder.newInstance()
+                    .transferType(new TransferType("destination type", FlowType.PULL))
+                    .source(DataAddress.Builder.newInstance().type("source type").build())
+                    .build();
             EndpointDataReferenceService service = mock();
             when(service.createEndpointDataReference(any())).thenReturn(Result.success(DataAddress.Builder.newInstance().type("EDR").build()));
 
-            registry.register("type", service);
+            registry.register("destination type", service);
 
-            var result = registry.create(dataFlow, dataAddress);
+            var result = registry.create(dataFlow);
 
             assertThat(result).isSucceeded().extracting(DataAddress::getType).isEqualTo("EDR");
             verify(service).createEndpointDataReference(dataFlow);
@@ -55,10 +57,23 @@ class EndpointDataReferenceServiceRegistryImplTest {
 
         @Test
         void shouldReturnNotFound_whenNoServiceAvailable() {
-            var dataFlow = DataFlow.Builder.newInstance().build();
-            var dataAddress = DataAddress.Builder.newInstance().type("unexisting type").build();
+            var dataFlow = DataFlow.Builder.newInstance().transferType(new TransferType("unexisting type", FlowType.PULL)).build();
 
-            var result = registry.create(dataFlow, dataAddress);
+            var result = registry.create(dataFlow);
+
+            assertThat(result).isFailed().extracting(ServiceFailure::getReason).isEqualTo(NOT_FOUND);
+        }
+
+        @Test
+        void shouldReturnNotFound_whenServiceIsRegisteredForSourceTypeOnly() {
+            var dataFlow = DataFlow.Builder.newInstance()
+                    .transferType(new TransferType("destination type", FlowType.PULL))
+                    .source(DataAddress.Builder.newInstance().type("source type").build())
+                    .build();
+
+            registry.register("source type", mock());
+
+            var result = registry.create(dataFlow);
 
             assertThat(result).isFailed().extracting(ServiceFailure::getReason).isEqualTo(NOT_FOUND);
         }
@@ -70,11 +85,11 @@ class EndpointDataReferenceServiceRegistryImplTest {
         @Test
         void shouldCreateEdrUsingRegisteredService() {
             var dataFlow = DataFlow.Builder.newInstance().build();
-            var dataAddress = DataAddress.Builder.newInstance().type("type").build();
+            var dataAddress = DataAddress.Builder.newInstance().type("response channel type").build();
             EndpointDataReferenceService service = mock();
             when(service.createEndpointDataReference(any())).thenReturn(Result.success(DataAddress.Builder.newInstance().type("EDR").build()));
 
-            registry.registerResponseChannel("type", service);
+            registry.registerResponseChannel("response channel type", service);
 
             var result = registry.createResponseChannel(dataFlow, dataAddress);
 
@@ -98,12 +113,12 @@ class EndpointDataReferenceServiceRegistryImplTest {
     class Revoke {
         @Test
         void shouldRevokeEdrUsingRegisteredService() {
-            var dataFlow = DataFlow.Builder.newInstance().transferType(new TransferType("type", FlowType.PULL)).build();
+            var dataFlow = DataFlow.Builder.newInstance().transferType(new TransferType("destination type", FlowType.PULL)).build();
             EndpointDataReferenceService service = mock();
             var reason = "reason";
             when(service.revokeEndpointDataReference(any(), any())).thenReturn(ServiceResult.success());
 
-            registry.register("type", service);
+            registry.register("destination type", service);
 
             var result = registry.revoke(dataFlow, reason);
 
@@ -113,7 +128,7 @@ class EndpointDataReferenceServiceRegistryImplTest {
 
         @Test
         void shouldReturnNotFound_whenNoServiceAvailable() {
-            var dataFlow = DataFlow.Builder.newInstance().transferType(new TransferType("type", FlowType.PULL)).build();
+            var dataFlow = DataFlow.Builder.newInstance().transferType(new TransferType("destination type", FlowType.PULL)).build();
 
             var result = registry.revoke(dataFlow, "any");
 
