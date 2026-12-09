@@ -353,7 +353,7 @@ public class DataPlaneManagerImpl extends AbstractStateEntityManager<DataFlow, D
     }
 
     private ServiceResult<DataAddress> handlePull(DataFlow dataFlow) {
-        return endpointDataReferenceServiceRegistry.create(dataFlow, dataFlow.getSource())
+        return endpointDataReferenceServiceRegistry.create(dataFlow)
                 .onFailure(f -> monitor.warning("Error obtaining EDR DataAddress: %s".formatted(f.getFailureDetail())));
     }
 

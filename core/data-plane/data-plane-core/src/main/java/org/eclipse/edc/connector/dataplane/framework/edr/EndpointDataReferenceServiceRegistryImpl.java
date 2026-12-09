@@ -40,10 +40,11 @@ public class EndpointDataReferenceServiceRegistryImpl implements EndpointDataRef
     }
 
     @Override
-    public ServiceResult<DataAddress> create(DataFlow dataFlow, DataAddress address) {
-        var service = registry.get(address.getType());
+    public ServiceResult<DataAddress> create(DataFlow dataFlow) {
+        var destinationType = dataFlow.getTransferType().destinationType();
+        var service = registry.get(destinationType);
         if (service == null) {
-            return ServiceResult.notFound("No EDR service with type %s found".formatted(address.getType()));
+            return ServiceResult.notFound("No EDR service with destination type %s found".formatted(destinationType));
         }
 
         return service.createEndpointDataReference(dataFlow).flatMap(ServiceResult::from);
@@ -61,10 +62,10 @@ public class EndpointDataReferenceServiceRegistryImpl implements EndpointDataRef
 
     @Override
     public ServiceResult<Void> revoke(DataFlow dataFlow, String reason) {
-        var type = dataFlow.getTransferType().destinationType();
-        var service = registry.get(type);
+        var destinationType = dataFlow.getTransferType().destinationType();
+        var service = registry.get(destinationType);
         if (service == null) {
-            return ServiceResult.notFound("No EDR service with type %s found".formatted(type));
+            return ServiceResult.notFound("No EDR service with destination type %s found".formatted(destinationType));
         }
 
         return service.revokeEndpointDataReference(dataFlow.getId(), reason);

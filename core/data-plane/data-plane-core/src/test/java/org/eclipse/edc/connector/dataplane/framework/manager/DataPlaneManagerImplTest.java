@@ -209,7 +209,7 @@ class DataPlaneManagerImplTest {
             var dataAddress = DataAddress.Builder.newInstance().type("type").build();
             var request = dataFlowStartMessageBuilder().flowType(PULL).build();
 
-            when(endpointDataReferenceServiceRegistry.create(any(), any())).thenReturn(ServiceResult.success(dataAddress));
+            when(endpointDataReferenceServiceRegistry.create(any())).thenReturn(ServiceResult.success(dataAddress));
 
             var result = manager.start(request);
 
@@ -229,7 +229,7 @@ class DataPlaneManagerImplTest {
         @Test
         void shouldNotInitiatePullDataFlow_whenEdrCreationFails() {
             var request = dataFlowStartMessageBuilder().flowType(PULL).build();
-            when(endpointDataReferenceServiceRegistry.create(any(), any())).thenReturn(ServiceResult.unexpected("failure"));
+            when(endpointDataReferenceServiceRegistry.create(any())).thenReturn(ServiceResult.unexpected("failure"));
 
             var result = manager.start(request);
 
